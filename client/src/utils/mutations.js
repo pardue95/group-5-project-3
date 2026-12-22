@@ -13,8 +13,8 @@ export const LOGIN_USER = gql`
 `;
 
 export const ADD_USER = gql`
-  mutation addUser($username: String!, $email: String!, $password: String!) {
-    addUser(username: $username, email: $email, password: $password) {
+  mutation addUser($username: String!, $email: String!, $password: String!, $mother: Boolean) {
+    addUser(username: $username, email: $email, password: $password, mother: $mother) {
       token
       user {
         _id
@@ -49,8 +49,8 @@ export const REMOVE_GIFT = gql`
 `;
 
 export const SAVE_WISHLIST = gql`
-  mutation addWishlist($userId: ID!, $title: String!, $description: String! $gender: String!) {
-    addWishlist(userId: $userId, title: $title, description: $description, gender: $gender) {
+  mutation addWishlist($title: String!, $description: String!, $gender: String!) {
+    addWishlist(title: $title, description: $description, gender: $gender) {
       _id
     }
   }
@@ -60,6 +60,16 @@ export const REMOVE_WISHLIST = gql`
   mutation removeWishlist($wishlistId: ID!) {
     removeWishlist(wishlistId: $wishlistId) {
       _id
+    }
+  }
+`;
+
+export const TOGGLE_PURCHASED = gql`
+  mutation togglePurchased($giftId: ID!) {
+    togglePurchased(giftId: $giftId) {
+      _id
+      purchased
+      purchasedBy
     }
   }
 `;

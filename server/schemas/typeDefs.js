@@ -4,6 +4,7 @@ const typeDefs = gql`
   type User {
     _id: ID
     username: String
+    # only returned when you ask about yourself
     email: String
     userWishlists: [Wishlist]
     mother: Boolean
@@ -14,6 +15,9 @@ const typeDefs = gql`
     description: String
     image: String
     title: String
+    purchased: Boolean
+    # only returned to the person who marked the gift as purchased
+    purchasedBy: ID
   }
 
   type Wishlist {
@@ -22,6 +26,7 @@ const typeDefs = gql`
     description: String
     gender: String
     presentCount: Int
+    unpurchasedCount: Int
     presents: [Gift]
     created: String
   }
@@ -49,11 +54,12 @@ const typeDefs = gql`
 
   type Mutation {
     login(email: String!, password: String!): Auth
-    addUser(username: String!, email: String!, password: String!): Auth
-    addWishlist(userId: ID!, title: String!, description: String!, gender: String!): User
-    removeWishlist( wishlistId: ID!): User
+    addUser(username: String!, email: String!, password: String!, mother: Boolean): Auth
+    addWishlist(title: String!, description: String!, gender: String!): User
+    removeWishlist(wishlistId: ID!): User
     saveGift(wishlistId: ID!, title: String!, description: String!, image: String!): Wishlist
-    removeGift( GiftId: ID!): Wishlist
+    removeGift(GiftId: ID!): Wishlist
+    togglePurchased(giftId: ID!): Gift
   }
 `;
 

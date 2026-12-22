@@ -24,6 +24,8 @@ export const QUERY_USERINFO = gql`
         description
         gender
         created
+        presentCount
+        unpurchasedCount
         presents {
           _id
           title
@@ -40,7 +42,6 @@ export const QUERY_USERS = gql`
     users {
       _id
       username
-      email
       userWishlists {
         _id
         title
@@ -68,6 +69,8 @@ export const QUERY_ME = gql`
         description
         gender
         created
+        presentCount
+        unpurchasedCount
         presents {
           _id
           title
@@ -104,6 +107,8 @@ export const QUERY_ONE_WISHLIST = gql`
       title
       description
       image
+      purchased
+      purchasedBy
     }
     created
   }

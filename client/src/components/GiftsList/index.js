@@ -5,7 +5,7 @@ import {
     VStack,
     Button
 } from '@chakra-ui/react'
-import { QUERY_GIFTS, QUERY_SINGLEGIFT } from '../../utils/queries';
+import { QUERY_GIFTS } from '../../utils/queries';
 import { useQuery, useMutation } from '@apollo/client';
 import { SAVE_GIFT } from '../../utils/mutations';
 import { useParams } from 'react-router-dom';

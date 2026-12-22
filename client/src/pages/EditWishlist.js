@@ -3,7 +3,8 @@ import GiftsList from '../components/GiftsList';
 import { useQuery, useMutation } from '@apollo/client';
 import { useParams } from 'react-router-dom';
 import { QUERY_ME, QUERY_ONE_WISHLIST } from '../utils/queries';
-import { REMOVE_GIFT } from '../utils/mutations';
+import { REMOVE_GIFT, TOGGLE_PURCHASED } from '../utils/mutations';
+import Auth from '../utils/auth';
 import {
     HStack,
     VStack,
@@ -18,14 +19,20 @@ import "@fontsource/josefin-sans"
 const EditWishlist = () => {
     const { id: wishlistID } = useParams();
     const [removeGift] = useMutation(REMOVE_GIFT);
+    const [togglePurchased] = useMutation(TOGGLE_PURCHASED);
+    const [purchaseError, setPurchaseError] = useState('');
     const { loading: meLoading, data: meData } = useQuery(QUERY_ME);
     const user = meData?.me || {};
-    const { loading: wishlistLoading, error: wishlistError, data: wishlistData } = useQuery(QUERY_ONE_WISHLIST, { //NOT WORKING
+    const { loading: wishlistLoading, data: wishlistData } = useQuery(QUERY_ONE_WISHLIST, {
         variables: { id: wishlistID }
     });
 
-    if (wishlistLoading) {
+    if (wishlistLoading || meLoading) {
         return <div>Loading...</div>;
+    }
+
+    if (!wishlistData?.userWishlist) {
+        return <div>That wishlist doesn't exist.</div>;
     }
 
     const presentsArray = wishlistData.userWishlist?.presents;
@@ -46,6 +53,15 @@ const EditWishlist = () => {
     } else {
         babyGender = wishlistData?.userWishlist.gender
     }
+
+    const handleTogglePurchased = async (giftId) => {
+        setPurchaseError('');
+        try {
+            await togglePurchased({ variables: { giftId } });
+        } catch (e) {
+            setPurchaseError(e.message);
+        }
+    };
 
     if (!yourWishlist) {
         return (
@@ -70,23 +86,41 @@ const EditWishlist = () => {
                                 Description: {wishlistData?.userWishlist.description}  
                             </Text>
                         </Box>
+                        <Text
+                            fontSize='md'
+                            align={'center'}>
+                            {Auth.loggedIn()
+                                ? 'Click a gift once you have bought it, so nobody else buys it too. Click it again to undo.'
+                                : 'Log in to mark the gifts you buy.'}
+                        </Text>
+                        {purchaseError && (
+                            <Text color='red.500' align={'center'}>{purchaseError}</Text>
+                        )}
                         <Box>
-                            {presentsArray.map(gift => (
+                            {presentsArray.map(gift => {
+                                const boughtByMe = !!gift.purchasedBy;
+                                const boughtByOther = gift.purchased && !boughtByMe;
+                                return (
                                 <Button
-                                    width='100px'
+                                    m={1}
+                                    width='150px'
                                     height='200px'
+                                    whiteSpace='normal'
                                     className='button'
-                                    id='giftBox'
                                     key={gift._id}
-                                    title={gift.title}
-                                    description={gift.description}
-                                    image={gift.image}>    
-                                    {gift.title}
-                                    <br /> <br />
-                                    {gift.description}
+                                    colorScheme={gift.purchased ? 'green' : 'gray'}
+                                    isDisabled={!Auth.loggedIn() || boughtByOther}
+                                    onClick={() => handleTogglePurchased(gift._id)}>
+                                    <Box>
+                                        <Text fontWeight='bold'>{gift.title}</Text>
+                                        <Text fontSize='sm'>{gift.description}</Text>
+                                        <Text fontSize='sm' mt={2}>
+                                            {boughtByMe ? 'You bought this ✓' : boughtByOther ? 'Already purchased ✓' : 'Not purchased yet'}
+                                        </Text>
+                                    </Box>
                                 </Button>
-                            ))
-                            }
+                                );
+                            })}
                         </Box>
                     </Stack>
                 </VStack>
@@ -96,7 +130,6 @@ const EditWishlist = () => {
 
     const handleRemove = async (event) => {
         const selectedId = event.target.attributes.giftId.nodeValue;
-        console.log(selectedId);
         try {
             await removeGift({
                 variables: {
@@ -140,6 +173,7 @@ const EditWishlist = () => {
                                         {gift.title}
                                         <br /> <br />
                                         {gift.description}
+                                        {gift.purchased ? ' (purchased)' : ''}
                                     </Button>
                                     ))
                                 }

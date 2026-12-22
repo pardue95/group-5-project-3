@@ -1,7 +1,8 @@
 const { Schema, model } = require("mongoose");
 
-// This is a subdocument schema, it won't become its own model but we'll use it as the schema for 
-// the User's `savedGifts` array in User.js
+// A Gift is either a catalog item (catalog: true) that mothers pick from,
+// or a copy of one that lives on a single wishlist (catalog: false).
+// Only wishlist copies can be marked as purchased.
 const giftSchema = new Schema({
   title: {
     type: String,
@@ -14,8 +15,21 @@ const giftSchema = new Schema({
   image: {
     type: String,
   },
+  catalog: {
+    type: Boolean,
+    default: false,
+  },
+  purchased: {
+    type: Boolean,
+    default: false,
+  },
+  purchasedBy: {
+    type: Schema.Types.ObjectId,
+    ref: "User",
+    default: null,
+  },
 });
 
-const Gift = model('Gift', giftSchema);
+const Gift = model("Gift", giftSchema);
 
 module.exports = Gift;
