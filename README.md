@@ -24,14 +24,17 @@ An interactive online database which publicly displays expecting mother's wishli
 
 ## Installation 
 * Clone the [github repo](https://github.com/pardue95/group-5-project-3) to your machine.  
-* From the command line install the necessary dependencies by entering `npm install --y`.  
-* Optionally, proceed to seed the database with the command `npm run seed`. Finally type in the command `npm run develop` and the page will then display on the default web browser.
-* Alternatively, one can simply go to the deployed [heroku site](https://fullfillbabyregistry.herokuapp.com/) and skip the tedious task of installing the program onto one's local machine.
+* You need a MongoDB database: either MongoDB running on your machine, or a free [MongoDB Atlas](https://www.mongodb.com/atlas) database.
+* Copy `server/.env.example` to `server/.env` and fill it in. `JWT_SECRET` should be a long random string; `MONGODB_URI` points at your database.
+* From the command line install the necessary dependencies by entering `npm install`.  
+* Optionally, seed the database with `npm run seed`. It creates 10 expecting mothers (each with a wishlist) and 10 gifters, prints one login of each kind, and gives every seeded account the password `password123` (or `SEED_PASSWORD` from `.env`).
+* Finally type in the command `npm run develop` and the page will then display on the default web browser.
+* The old Heroku deployment is no longer online.
 
 ## Usage
 * When the user signs up for the service on the signup page, they are prompted to input whether or not they are an expecting mother or a potential gifter.  
 * Once the user is signed in, an expecting mother can create a public wishlist using the provided items that we have supplied in the initial code.  
-* Gifters can view the public wishlists and can proceed to click on the box to display publicly that this product has been purchased.
+* Gifters can view the public wishlists and click a gift to mark it as purchased, so other gifters don't buy it too. Only the gifter who marked a gift can un-mark it, and mothers can see which of their gifts have been bought.
 
 ## Future 
 * Plans to use outside APIs such as Amazon or Ebay to provide links and photographs of the products to be displayed on the expecting mother's wishlists.  

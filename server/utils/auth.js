@@ -1,7 +1,16 @@
 const jwt = require('jsonwebtoken');
 
-const secret = 'mysecretsshhhhh';
 const expiration = '2h';
+
+// The signing secret must come from the environment. In development a
+// throwaway value is used so the app still starts, but never in production.
+const secret = process.env.JWT_SECRET || (() => {
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('JWT_SECRET must be set in production');
+  }
+  console.warn('JWT_SECRET is not set; using an insecure development secret.');
+  return 'dev-only-insecure-secret';
+})();
 
 module.exports = {
   authMiddleware: function ({ req }) {
@@ -32,4 +41,3 @@ module.exports = {
     return jwt.sign({ data: payload }, secret, { expiresIn: expiration });
   },
 };
-//comment d

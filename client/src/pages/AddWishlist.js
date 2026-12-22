@@ -24,23 +24,22 @@ const AddWishlist = (props) => {
     const [characterCount, setCharacterCount] = useState(0);
     const [newTitle, setTitle] = useState('');
     const [titleCount, setTitleCount] = useState(0);
-    const [selectedGender, setGender] = useState('');
+    const [selectedGender, setGender] = useState('Girl');
 
     const [createNewWishlist] = useMutation(SAVE_WISHLIST);
 
     const { loading, data } = useQuery(QUERY_ME);
     const user = data?.me || {};
-    const userID = user._id;
 
     if (loading) {
         return <div>Loading...</div>;
     }
 
     // checks you are logged in and a mother
-    if (!user?.username || user.mother) {
+    if (!user?.username || !user.mother) {
         return (
             <h4>
-                You need to be logged and be a Mother in order to see this. Use the navigation links above to
+                You need to be logged in as an expecting mother to create a wishlist. Use the navigation links above to
                 sign up or log in!
             </h4>
         );
@@ -60,10 +59,9 @@ const AddWishlist = (props) => {
     };
     const handleFormSubmit = async (event) => {
         event.preventDefault();
-        console.log(selectedGender);
         try {
             await createNewWishlist({
-                variables: { userId: userID, title: newTitle, description: newDescription, gender: selectedGender }
+                variables: { title: newTitle, description: newDescription, gender: selectedGender }
             });
             
             window.location.replace("/profile");
@@ -72,7 +70,6 @@ const AddWishlist = (props) => {
             console.error(e);
         }
     }
-    console.log(document.getElementById('gender'))
 
 
 

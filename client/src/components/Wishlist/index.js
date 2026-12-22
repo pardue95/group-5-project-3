@@ -71,7 +71,7 @@ const Wishlist = ({ user, selectedId }) => {
                                 Description: {wishlist.description}
                             </Text>
                             <Text fontSize='sm'>
-                                Unpurchased Gifts: {wishlist.presents.length}
+                                Unpurchased Gifts: {wishlist.unpurchasedCount} of {wishlist.presentCount}
                             </Text>
                         </Stack>
                     </Box>
@@ -91,6 +91,7 @@ const Wishlist = ({ user, selectedId }) => {
         return (
                 <HStack>
                 <VStack>
+                    {user.mother && (
                     <Button
                         as="a"
                         href='/addWishList'
@@ -103,6 +104,7 @@ const Wishlist = ({ user, selectedId }) => {
                         }}>
                     Create A New Wishlist
                     </Button>
+                    )}
                     <Box
                         m={4}>
                             <Heading
@@ -141,7 +143,7 @@ const Wishlist = ({ user, selectedId }) => {
                                 Description: {wishlist.description}
                             </Text>
                             <Text fontSize='sm'>
-                                Unpurchased Gifts: {wishlist.giftCount}
+                                Unpurchased Gifts: {wishlist.unpurchasedCount} of {wishlist.presentCount}
                             </Text>
                         </Stack>
                     </Box>

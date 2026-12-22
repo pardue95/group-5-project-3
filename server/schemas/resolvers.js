@@ -1,14 +1,47 @@
-const { AuthenticationError } = require("apollo-server-express");
+const { AuthenticationError, ForbiddenError, UserInputError } = require("apollo-server-express");
 const { User, Gift, Wishlist } = require("../models")
 const { signToken } = require("../utils/auth");
 
+// --- helpers --------------------------------------------------------------
+
+const requireLogin = (context) => {
+  if (!context.user) {
+    throw new AuthenticationError("You need to be logged in!");
+  }
+  return context.user;
+};
+
+const sameId = (a, b) => a != null && b != null && String(a) === String(b);
+
+// Throws unless the logged-in user owns the wishlist.
+const requireWishlistOwner = async (wishlistId, context) => {
+  const me = requireLogin(context);
+  const owner = await User.findOne({ _id: me._id, userWishlists: wishlistId });
+  if (!owner) {
+    throw new ForbiddenError("You can only change your own wishlists.");
+  }
+  return owner;
+};
+
+// --- resolvers ------------------------------------------------------------
+
 const resolvers = {
+  // Field-level privacy rules
+  User: {
+    email: (user, args, context) =>
+      context.user && sameId(context.user._id, user._id) ? user.email : null,
+  },
+  Gift: {
+    purchasedBy: (gift, args, context) =>
+      context.user && sameId(context.user._id, gift.purchasedBy) ? gift.purchasedBy : null,
+  },
+
   Query: {
     me: async (parent, args, context) => {
       if (context.user) {
         const userData = await User.findOne({ _id: context.user._id })
           .select("-__v -password")
-          .populate('userWishlists');
+          .populate({ path: 'userWishlists', populate: { path: 'presents' } });
 
         return userData;
       }
@@ -21,19 +54,21 @@ const resolvers = {
       return User
         .findOne({ _id })
         .select('-__v -password')
-        .populate('userWishlists');
+        .populate({ path: 'userWishlists', populate: { path: 'presents' } });
     },
 
-    // queries all users
-    users: async (parent, args) => {
+    // queries all users (logged-in users only)
+    users: async (parent, args, context) => {
+      requireLogin(context);
       return User
         .find()
-        .select('-__v -password');
+        .select('-__v -password')
+        .populate({ path: 'userWishlists', populate: { path: 'presents' } });
     },
 
-    // queries all gifts
-    bgifts: async (parent, args) => {
-      return Gift.find();
+    // queries the gift catalog that mothers pick from
+    bgifts: async () => {
+      return Gift.find({ catalog: true });
     },
 
     // queries one specific gift, must provide Gift _id
@@ -42,13 +77,13 @@ const resolvers = {
     },
 
     // queries all wishlists
-    userWishlists: async (parent, args) => {
+    userWishlists: async () => {
       return Wishlist.find()
         .select('-__v')
         .populate('presents');
     },
 
-    // queries all wishlists, must provide Wishlist _id
+    // queries one wishlist, must provide Wishlist _id
     userWishlist: async (parent, { _id }) => {
       return Wishlist.findOne({ _id })
         .select('-__v')
@@ -58,8 +93,8 @@ const resolvers = {
 
   Mutation: {
     // Creates a new user
-    addUser: async (parent, args) => {
-      const user = await User.create(args);
+    addUser: async (parent, { username, email, password, mother }) => {
+      const user = await User.create({ username, email, password, mother: mother === true });
       const token = signToken(user);
 
       return { token, user };
@@ -83,60 +118,96 @@ const resolvers = {
       return { token, user };
     },
 
-    // Adds a new Wishlist to the userWishlist array of a specific User. Must provide User _id
-    addWishlist: async (parent, { userId, title, description, gender }, context) => {
-      if (context.user) {
-        const userWishlist = await Wishlist.create({ title: title, description: description, gender: gender })
+    // Adds a new Wishlist to the logged-in mother's account
+    addWishlist: async (parent, { title, description, gender }, context) => {
+      const me = requireLogin(context);
+      const user = await User.findById(me._id);
 
-        const updatedUser = await User.findByIdAndUpdate(
-          { _id: userId },
-          { $push: { userWishlists: userWishlist } },
-          { new: true }
-        );
-
-        return updatedUser;
+      if (!user || !user.mother) {
+        throw new ForbiddenError("Only expecting mothers can create wishlists.");
       }
 
-      throw new AuthenticationError("You need to be logged in!");
+      const userWishlist = await Wishlist.create({ title, description, gender });
+
+      return User.findByIdAndUpdate(
+        me._id,
+        { $push: { userWishlists: userWishlist._id } },
+        { new: true }
+      );
     },
 
-    // Removes a specific Wishlist. Wishlist _id required
+    // Removes one of your own wishlists and the gifts on it
     removeWishlist: async (parent, { wishlistId }, context) => {
-      if (context.user) {
-        await Wishlist.findByIdAndDelete({ _id: wishlistId });
+      const owner = await requireWishlistOwner(wishlistId, context);
 
-        return console.log('Wishlist removed!');
+      const wishlist = await Wishlist.findByIdAndDelete(wishlistId);
+      if (wishlist) {
+        await Gift.deleteMany({ _id: { $in: wishlist.presents }, catalog: { $ne: true } });
       }
 
-      throw new AuthenticationError("You need to be logged in!");
+      return User.findByIdAndUpdate(
+        owner._id,
+        { $pull: { userWishlists: wishlistId } },
+        { new: true }
+      );
     },
 
-    // Adds new gift to the specified wishlist, must provide Wishlist _id
+    // Adds a gift to one of your own wishlists
     saveGift: async (parent, { wishlistId, title, description, image }, context) => {
-      if (context.user) {
-        const present = await Gift.create({ title: title, description: description, image: image })
+      await requireWishlistOwner(wishlistId, context);
 
-        const updatedWishlist = await Wishlist.findByIdAndUpdate(
-          { _id: wishlistId },
-          { $push: { presents: present } },
-          { new: true }
-        );
+      const present = await Gift.create({ title, description, image, catalog: false });
 
-        return updatedWishlist;
-      }
-
-      throw new AuthenticationError("You need to be logged in!");
+      return Wishlist.findByIdAndUpdate(
+        wishlistId,
+        { $push: { presents: present._id } },
+        { new: true }
+      ).populate('presents');
     },
 
-    // removes a gift from a Wishlist. Must provide Gift _id
+    // Removes a gift from one of your own wishlists
     removeGift: async (parent, { GiftId }, context) => {
-      if (context.user) {
-        await Gift.findByIdAndDelete({ _id: GiftId });
+      requireLogin(context);
 
-        return console.log('Gift removed!');
+      const wishlist = await Wishlist.findOne({ presents: GiftId });
+      if (!wishlist) {
+        throw new UserInputError("That gift isn't on a wishlist.");
+      }
+      await requireWishlistOwner(wishlist._id, context);
+
+      await Gift.deleteOne({ _id: GiftId, catalog: { $ne: true } });
+
+      return Wishlist.findByIdAndUpdate(
+        wishlist._id,
+        { $pull: { presents: GiftId } },
+        { new: true }
+      ).populate('presents');
+    },
+
+    // A gifter marks a gift as bought, or un-marks one they marked themselves
+    togglePurchased: async (parent, { giftId }, context) => {
+      const me = requireLogin(context);
+
+      const gift = await Gift.findById(giftId);
+      const wishlist = gift && await Wishlist.findOne({ presents: giftId });
+      if (!gift || !wishlist) {
+        throw new UserInputError("That gift isn't on a wishlist.");
       }
 
-      throw new AuthenticationError("You need to be logged in!");
+      const isOwner = await User.exists({ _id: me._id, userWishlists: wishlist._id });
+      if (isOwner) {
+        throw new ForbiddenError("You can't mark gifts on your own wishlist as purchased.");
+      }
+
+      if (gift.purchased && !sameId(gift.purchasedBy, me._id)) {
+        throw new ForbiddenError("Someone else has already bought this gift.");
+      }
+
+      gift.purchased = !gift.purchased;
+      gift.purchasedBy = gift.purchased ? me._id : null;
+      await gift.save();
+
+      return gift;
     },
   },
 };

@@ -28,8 +28,8 @@ const Profile = () => {
 
     const user = data?.me || data?.userInfo || {};
 
-    // redirect to personal profile page if username is yours
-    if (Auth.loggedIn() && Auth.getProfile().data.username === selectedUserID) {
+    // redirect to personal profile page if the profile is yours
+    if (Auth.loggedIn() && Auth.getProfile().data._id === selectedUserID) {
         return <Redirect to="/profile" />;
     }
 

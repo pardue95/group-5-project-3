@@ -34,9 +34,14 @@ const wishlistSchema = new Schema(
     }
 );
 
-// when we query a wishlist, we'll also get another field called `GiftCount` with the number of saved Gifts we have
+// total number of gifts on the wishlist
 wishlistSchema.virtual("presentCount").get(function () {
     return this.presents.length;
+});
+
+// number of gifts nobody has bought yet (needs `presents` to be populated)
+wishlistSchema.virtual("unpurchasedCount").get(function () {
+    return this.presents.filter((gift) => gift && gift.purchased !== true).length;
 });
 
 const Wishlist = model('Wishlist', wishlistSchema);

@@ -155,7 +155,7 @@ import {
                         checked={checked}
                         onChange={(event) => {
                           setChecked(event.target.checked);
-                          formState.mother = !checked;
+                          setFormState({ ...formState, mother: event.target.checked });
                         }}
                       />
                       {checkMotherhood()}

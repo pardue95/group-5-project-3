@@ -1,74 +1,75 @@
+require('dotenv').config();
 const faker = require('faker');
 
 const db = require('../config/connection');
 const { Gift, User, Wishlist } = require('../models');
-const dateFormat = require('../utils/dateFormat');
 
-db.once('open', async () => {
-    // Deletes Existing
+// Every seeded account uses this password so you can log in as any of them.
+const SEED_PASSWORD = process.env.SEED_PASSWORD || 'password123';
+
+const seed = async () => {
+    // Delete existing data
     await Gift.deleteMany({});
     await User.deleteMany({});
     await Wishlist.deleteMany({});
 
-    // Create User Data 
-    const userData = [];
-
-    for (let i = 0; i < 50; i++) {
-        const username = faker.internet.userName();
-        const email = faker.internet.email(username);
-        const password = faker.internet.password();
-        const mother = true;
-        //faker.random.boolean();
-
-
-        userData.push({ username, email, password, mother });
-    }
-
-    const createdUsers = await User.collection.insertMany(userData);
-    console.log(`${userData.length} Users Created`);
-
-    // Create Gift Data
-    const giftData = [];
-
+    // Gift catalog that mothers pick from
+    const catalogData = [];
     for (let i = 0; i < 100; i++) {
-        const title = faker.commerce.productName();
-        const description = faker.lorem.sentence();
-        const image = faker.image.imageUrl();
-
-        //console.log("Title: " + title + " Description: " + description + " Image URL: " + image);
-        giftData.push({ title, description, image });
+        catalogData.push({
+            title: faker.commerce.productName(),
+            description: faker.lorem.sentence(),
+            image: faker.image.imageUrl(),
+            catalog: true,
+        });
     }
+    const catalog = await Gift.insertMany(catalogData);
+    console.log(`${catalog.length} catalog gifts created`);
 
-    const createdGifts = await Gift.collection.insertMany(giftData);
-    console.log(`${giftData.length} Gifts Created`);
-
-    // Create Wishlist Data
-    const wishlistData = [];
-    const date = faker.date.past(2);
-
-    for (let i = 0; i < userData.length; i++) {
-        const title = faker.lorem.words();
-        const description = faker.lorem.sentence();
-        const created = dateFormat(date);
-        var gender = '';
-        if (i % 2 === 0) {
-            gender = 'girl';
-        } else { gender = 'boy'; }
-
-        const presents = [];
-
-        // Populate wishlist w/presents
-        for (let i = 0; i < Math.floor(Math.random() * 50); i++) {
-            presents.push(giftData[i]._id);
-        }
-
-        wishlistData.push({ title, description, created, gender, presents });
+    // Users: the first half are expecting mothers, the rest are gifters.
+    // User.create runs the password-hashing hook, so these accounts can log in.
+    const users = [];
+    for (let i = 0; i < 20; i++) {
+        const username = `${faker.internet.userName()}${i}`;
+        users.push(await User.create({
+            username,
+            email: faker.internet.email(username).toLowerCase(),
+            password: SEED_PASSWORD,
+            mother: i < 10,
+        }));
     }
+    console.log(`${users.length} users created (10 mothers, 10 gifters)`);
 
-    const createdWishlists = await Wishlist.collection.insertMany(wishlistData);
+    // One wishlist per mother, each holding its own copies of catalog gifts
+    for (const [index, mother] of users.filter((u) => u.mother).entries()) {
+        const picks = faker.helpers.shuffle([...catalog]).slice(0, 3 + Math.floor(Math.random() * 8));
+        const presents = await Gift.insertMany(picks.map(({ title, description, image }) => ({
+            title, description, image, catalog: false,
+        })));
 
-    console.log(wishlistData[0]);
-    console.log('all done!');
-    process.exit(0);
+        const wishlist = await Wishlist.create({
+            title: faker.lorem.words(),
+            description: faker.lorem.sentence(),
+            gender: ['Girl', 'Boy', 'N/A'][index % 3],
+            presents: presents.map((gift) => gift._id),
+        });
 
+        mother.userWishlists.push(wishlist._id);
+        await mother.save();
+    }
+    console.log('Wishlists created');
+
+    console.log(`\nLog in as a mother: ${users[0].email}`);
+    console.log(`Log in as a gifter: ${users[10].email}`);
+    console.log(`Password for every seeded account: ${SEED_PASSWORD}`);
+};
+
+db.once('open', async () => {
+    try {
+        await seed();
+        process.exit(0);
+    } catch (err) {
+        console.error(err);
+        process.exit(1);
+    }
 });
